@@ -146,3 +146,81 @@ class Dispatcher:
 
 # Module-level singleton
 DISPATCHER = Dispatcher()
+
+
+# ── v0.2.0 PARALLEL DISPATCHER ────────────────────────────────────────
+import asyncio
+
+
+class ParallelDispatcher:
+    """
+    v0.2.0 dispatcher that fires L3 (inspect), L4 (route), and L6 (govern)
+    in parallel via asyncio.gather() — predicted by INTENT_LEDGER Shot 03's
+    visual lateral spread / fan-out.
+
+    L1 + L2 still happen sequentially (they establish doc_id + done state).
+    L5 + L7 happen sequentially after the parallel group (integration depends
+    on route_result; response depends on everything).
+
+    Emits SSE events at every layer crossing via streaming.STREAM if available.
+    """
+
+    async def dispatch(self, event: InputEvent) -> OutcomeEnvelope:
+        # Late import to avoid hard dependency
+        try:
+            from .streaming import STREAM
+            stream = STREAM
+        except Exception:
+            stream = None
+
+        async def _emit(layer: str, evt: str, **detail: Any) -> None:
+            if stream is None:
+                return
+            from datetime import datetime, timezone
+            await stream.emit({
+                "doc_id":    event.doc_id or "<pending>",
+                "layer":     layer,
+                "event":     evt,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "detail":    detail,
+            })
+
+        # L1 BASELINE (sequential)
+        doc_id = _baseline(event)
+        await _emit(Layer.L1_BASELINE.value, "baseline_assigned", title=event.title)
+
+        # L2 COORDINATION (sequential)
+        _coordinate(doc_id, event)
+        await _emit(Layer.L2_COORDINATION.value, "done_state_set")
+
+        # L3 + L4 + L6 IN PARALLEL — the visual fan-out of Shot 03
+        async def _l3() -> dict[str, Any]:
+            f = _inspect(doc_id, event)
+            await _emit(Layer.L3_FACT_WORK.value, "inspected", facts_count=len(f))
+            return f
+
+        async def _l4() -> dict[str, Any]:
+            r = await _route(doc_id, event)
+            await _emit(Layer.L4_DESIGN_WORK.value, "routed", channel=event.channel.value)
+            return r
+
+        async def _l6() -> list[str]:
+            risks = _govern(doc_id, event)
+            await _emit(Layer.L6_GOVERNANCE.value, "governed", risks=risks)
+            return risks
+
+        facts, route_result, risks = await asyncio.gather(_l3(), _l4(), _l6())
+
+        # L5 INTEGRATION (depends on route_result, must come after parallel group)
+        _integrate(doc_id, route_result)
+        await _emit(Layer.L5_INTEGRATION.value, "integrated")
+
+        # L7 RESPONSE (sequential, final)
+        envelope = _respond(doc_id, event, facts, route_result, risks)
+        await _emit(Layer.L7_RESPONSE.value, "responded",
+                    outcome=envelope.outcome, risk_count=len(risks))
+
+        return envelope
+
+
+PARALLEL_DISPATCHER = ParallelDispatcher()

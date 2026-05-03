@@ -12,6 +12,6 @@ Public API:
     from seed_crystal.models import InputEvent, OutcomeEnvelope
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __author__  = "Shannon Brian Kelly"
 __license__ = "MIT"

@@ -88,3 +88,52 @@ def test_openapi_schema_available():
     assert "paths" in r.json()
     assert "/input/event" in r.json()["paths"]
     assert "/input/glyph" in r.json()["paths"]
+
+
+# ── v0.2.0 endpoint tests ─────────────────────────────────────────────
+def test_post_event_parallel_endpoint_runs_full_pipeline():
+    """v0.2.0: parallel dispatcher endpoint."""
+    payload = {"title": "parallel endpoint test", "channel": "http"}
+    r = client.post("/input/event/parallel", json=payload)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["outcome"] == "acknowledged"
+    assert len(body["layer_trace"]) >= 7
+
+
+def test_post_event_queued_endpoint_uses_ingress():
+    """v0.2.0: queued endpoint dispatches via ingress queue + worker pool."""
+    payload = {"title": "queued endpoint test", "channel": "internal"}
+    r = client.post("/input/event/queued", json=payload)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["outcome"] == "acknowledged"
+
+
+def test_ingress_status_endpoint():
+    """v0.2.0: status endpoint reports queue/worker/subscriber metrics."""
+    r = client.get("/input/ingress/status")
+    assert r.status_code == 200
+    body = r.json()
+    assert "queue_depth" in body
+    assert "worker_count" in body
+    assert "running" in body
+    assert "stream_subscribers" in body
+    # Lazy init triggered by hitting the endpoint
+    assert body["running"] is True
+    assert body["worker_count"] >= 1
+
+
+def test_v020_endpoints_in_openapi():
+    """v0.2.0 endpoints all show up in the OpenAPI schema."""
+    r = client.get("/openapi.json")
+    paths = r.json()["paths"]
+    assert "/input/event/parallel" in paths
+    assert "/input/event/queued" in paths
+    assert "/input/event/stream" in paths
+    assert "/input/ingress/status" in paths
+
+
+def test_app_version_is_v020():
+    r = client.get("/openapi.json")
+    assert r.json()["info"]["version"] == "0.2.0"

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seed-crystal"
-version = "0.1.0"
+version = "0.2.0"
 description = "Root of the integrated Master Grid platform — input processing layer with Glyphic Codex DSL native intake"
 authors = [{ name = "Shannon Brian Kelly" }]
 license = { text = "MIT" }
