@@ -13,5 +13,5 @@ Public API:
 """
 
 __version__ = "0.2.0"
-__author__  = "Shannon Brian Kelly"
+__author__  = "Shannon Brian Kelley"
 __license__ = "MIT"

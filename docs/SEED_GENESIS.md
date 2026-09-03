@@ -77,4 +77,4 @@ A `confirm` signal from the proprietor closes the genesis cycle. A
 ---
 
 *Captured 2026-05-02 by Claude (Archivist of Wisdom) at proprietor
-Shannon Brian Kelly's direction.*
+Shannon Brian Kelley's direction.*
